@@ -1,6 +1,6 @@
 import cors from "cors";
 import express from "express";
-import { randomUUID } from "crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import path from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
@@ -43,6 +43,81 @@ interface AdminAuthConfig {
   password: string;
 }
 
+const ADMIN_SESSION_COOKIE = "tm_admin_session";
+const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+
+function safeEqual(left: string, right: string): boolean {
+  const leftBuffer = Buffer.from(left, "utf8");
+  const rightBuffer = Buffer.from(right, "utf8");
+  if (leftBuffer.length !== rightBuffer.length) {
+    return false;
+  }
+  return timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function parseCookies(rawCookie: string | undefined): Record<string, string> {
+  if (!rawCookie) {
+    return {};
+  }
+
+  const pairs = rawCookie.split(";");
+  const parsed: Record<string, string> = {};
+  for (const pair of pairs) {
+    const separatorIndex = pair.indexOf("=");
+    if (separatorIndex <= 0) {
+      continue;
+    }
+
+    const key = pair.slice(0, separatorIndex).trim();
+    const value = pair.slice(separatorIndex + 1).trim();
+    if (key.length > 0) {
+      parsed[key] = decodeURIComponent(value);
+    }
+  }
+
+  return parsed;
+}
+
+function createAdminSessionToken(adminAuth: AdminAuthConfig, expiresAt: number): string {
+  const signature = createHmac("sha256", adminAuth.password)
+    .update(`${adminAuth.username}:${expiresAt}`)
+    .digest("hex");
+  return `${expiresAt}.${signature}`;
+}
+
+function isAdminSessionValid(token: string, adminAuth: AdminAuthConfig): boolean {
+  const separatorIndex = token.indexOf(".");
+  if (separatorIndex <= 0) {
+    return false;
+  }
+
+  const expiresAtRaw = token.slice(0, separatorIndex);
+  const signature = token.slice(separatorIndex + 1);
+  const expiresAt = Number(expiresAtRaw);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return false;
+  }
+
+  const expectedSignature = createHmac("sha256", adminAuth.password)
+    .update(`${adminAuth.username}:${expiresAt}`)
+    .digest("hex");
+  return safeEqual(signature, expectedSignature);
+}
+
+function sanitizeAdminNextPath(nextPath: unknown): string {
+  const value = typeof nextPath === "string" ? nextPath : "";
+  if (!value.startsWith("/") || value.startsWith("//")) {
+    return "/admin";
+  }
+
+  const isAllowed = value === "/admin" || value.startsWith("/admin/") || value.startsWith("/api/admin/");
+  if (!isAllowed || value.startsWith("/admin/login")) {
+    return "/admin";
+  }
+
+  return value;
+}
+
 export function createApp(
   repo: TrafficRepository,
   trustProxy: boolean,
@@ -57,43 +132,69 @@ export function createApp(
 
   app.use(cors());
   app.use(express.json({ limit: "64kb" }));
+  app.use(express.urlencoded({ extended: false }));
 
   if (adminAuth) {
     app.use((req, res, next) => {
       const isAdminRoute = req.path === "/admin" || req.path.startsWith("/admin/") || req.path.startsWith("/api/admin/");
-      if (req.path === "/health" || !isAdminRoute) {
+      const isAuthPageRoute = req.path === "/admin/login" || req.path === "/admin/logout";
+      if (req.path === "/health" || !isAdminRoute || isAuthPageRoute) {
         return next();
       }
 
-      const authorization = req.get("authorization") ?? "";
-      if (!authorization.startsWith("Basic ")) {
-        res.setHeader("WWW-Authenticate", 'Basic realm="TrafficMeter", charset="UTF-8"');
-        return res.status(401).send("Authentication required");
+      const cookies = parseCookies(req.get("cookie") ?? undefined);
+      const sessionToken = cookies[ADMIN_SESSION_COOKIE] ?? "";
+      if (sessionToken && isAdminSessionValid(sessionToken, adminAuth)) {
+        return next();
       }
 
-      const encoded = authorization.slice(6).trim();
-      let decoded = "";
-      try {
-        decoded = Buffer.from(encoded, "base64").toString("utf8");
-      } catch {
-        res.setHeader("WWW-Authenticate", 'Basic realm="TrafficMeter", charset="UTF-8"');
-        return res.status(401).send("Authentication required");
+      if (req.path.startsWith("/api/admin/")) {
+        return res.status(401).json({ error: "Unauthorized", loginUrl: "/admin/login" });
       }
 
-      const separatorIndex = decoded.indexOf(":");
-      if (separatorIndex <= 0) {
-        res.setHeader("WWW-Authenticate", 'Basic realm="TrafficMeter", charset="UTF-8"');
-        return res.status(401).send("Authentication required");
+      const nextPath = encodeURIComponent(req.originalUrl || "/admin");
+      return res.redirect(`/admin/login?next=${nextPath}`);
+    });
+
+    app.get("/admin/login", (req, res) => {
+      const cookies = parseCookies(req.get("cookie") ?? undefined);
+      const sessionToken = cookies[ADMIN_SESSION_COOKIE] ?? "";
+      if (sessionToken && isAdminSessionValid(sessionToken, adminAuth)) {
+        return res.redirect(sanitizeAdminNextPath(req.query.next));
       }
 
-      const username = decoded.slice(0, separatorIndex);
-      const password = decoded.slice(separatorIndex + 1);
-      if (username !== adminAuth.username || password !== adminAuth.password) {
-        res.setHeader("WWW-Authenticate", 'Basic realm="TrafficMeter", charset="UTF-8"');
-        return res.status(401).send("Authentication required");
+      return res.sendFile(path.resolve(__dirname, "../public/admin-login.html"));
+    });
+
+    app.post("/admin/login", (req, res) => {
+      const username = String(req.body?.username ?? "");
+      const password = String(req.body?.password ?? "");
+      const nextPath = sanitizeAdminNextPath(req.body?.next);
+
+      if (!safeEqual(username, adminAuth.username) || !safeEqual(password, adminAuth.password)) {
+        const encodedNextPath = encodeURIComponent(nextPath);
+        return res.redirect(`/admin/login?error=1&next=${encodedNextPath}`);
       }
 
-      return next();
+      const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS;
+      const sessionToken = createAdminSessionToken(adminAuth, expiresAt);
+      res.cookie(ADMIN_SESSION_COOKIE, sessionToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: req.secure,
+        maxAge: ADMIN_SESSION_TTL_MS,
+        path: "/"
+      });
+
+      return res.redirect(nextPath);
+    });
+
+    app.get("/admin/logout", (_req, res) => {
+      res.clearCookie(ADMIN_SESSION_COOKIE, {
+        path: "/"
+      });
+
+      return res.redirect("/admin/login");
     });
   }
 

@@ -7,7 +7,7 @@
 4. 统一托管数据解析与统计。
 5. 最近访问中展示 IP 与解析后的地理信息（国家/地区/城市）。
 
-## 快速开始（Docker Compose）
+## 快速开始（Docker Compose 开发模式）
 
 先创建环境变量文件（用于管理员登录）：
 
@@ -28,6 +28,32 @@ docker compose up --build
 服务启动后：
 - API: `http://localhost:3000`
 - DB: `localhost:5432`
+
+说明：开发模式保留热更新与快速调试能力，源码变更会实时生效。
+
+## 生产部署（构建后运行 + Nginx 反向代理）
+
+1. 配置生产环境变量（至少修改管理员密码和数据库密码）。
+2. 使用生产编排文件启动：
+
+```bash
+docker compose -p trafficmeter-prod -f docker-compose.prod.yml up -d --build
+```
+
+3. 访问入口：
+  - 应用入口（Nginx）：`http://localhost`（或你设置的 `HTTP_PORT`）
+
+生产模式说明：
+1. Node 服务使用 TypeScript 构建产物（`dist`）运行。
+2. Nginx 对外暴露端口并反向代理到应用容器。
+3. 保留 `docker-compose.yml` 作为开发调试模式，不冲突。
+4. 通过 `-p trafficmeter-prod` 使用独立项目名，可与开发环境并行存在。
+
+停止生产环境：
+
+```bash
+docker compose -p trafficmeter-prod -f docker-compose.prod.yml down
+```
 
 ## 申请 Site ID
 
@@ -96,10 +122,11 @@ SDK 会自动完成：
 `http://localhost:3000/admin`
 
 鉴权说明：
-1. 当前版本启用 HTTP Basic Auth。
-2. 访问站点时会弹出浏览器登录框。
+1. 当前版本启用独立登录页鉴权（基于会话 Cookie）。
+2. 未登录访问后台页面时会自动跳转到 `/admin/login`。
 3. 账号密码来自环境变量：`ADMIN_USERNAME`、`ADMIN_PASSWORD`。
 4. 鉴权仅作用于后台管理路径：`/admin`、`/admin/*`、`/api/admin/*`，不会影响 SDK、统计上报和公开组件访问。
+5. 已登录后可访问 `/admin/logout` 退出登录。
 
 当前支持：
 1. 查看全部站点（名称、Site ID、PV、UV、最近访问时间、创建时间）。

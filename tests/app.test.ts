@@ -204,8 +204,6 @@ describe("TrafficMeter app", () => {
     source: "mock"
   });
 
-  const authHeader = `Basic ${Buffer.from("admin:secret", "utf8").toString("base64")}`;
-
   it("should create a site and return embeddable links", async () => {
     const repo = new InMemoryRepo();
     const app = createApp(repo, false);
@@ -221,13 +219,33 @@ describe("TrafficMeter app", () => {
   it("should require auth when admin credentials are configured", async () => {
     const repo = new InMemoryRepo();
     const app = createApp(repo, false, mockGeoResolver, { username: "admin", password: "secret" });
+    const agent = request.agent(app);
 
-    const unauthorized = await request(app).get("/admin");
-    expect(unauthorized.status).toBe(401);
-    expect(unauthorized.headers["www-authenticate"]).toContain("Basic");
+    const unauthorizedAdmin = await request(app).get("/admin");
+    expect(unauthorizedAdmin.status).toBe(302);
+    expect(unauthorizedAdmin.headers.location).toContain("/admin/login");
 
-    const authorized = await request(app).get("/admin").set("Authorization", authHeader);
-    expect(authorized.status).toBe(200);
+    const unauthorizedApi = await request(app).get("/api/admin/sites");
+    expect(unauthorizedApi.status).toBe(401);
+    expect(unauthorizedApi.body.error).toBe("Unauthorized");
+
+    const failedLogin = await agent
+      .post("/admin/login")
+      .type("form")
+      .send({ username: "admin", password: "wrong", next: "/admin" });
+    expect(failedLogin.status).toBe(302);
+    expect(failedLogin.headers.location).toContain("/admin/login?error=1");
+
+    const login = await agent
+      .post("/admin/login")
+      .type("form")
+      .send({ username: "admin", password: "secret", next: "/admin" });
+    expect(login.status).toBe(302);
+    expect(login.headers.location).toBe("/admin");
+    expect(String(login.headers["set-cookie"] ?? "")).toContain("tm_admin_session=");
+
+    const authorizedAdmin = await agent.get("/admin");
+    expect(authorizedAdmin.status).toBe(200);
   });
 
   it("should keep public tracking and sdk endpoints accessible when admin auth is configured", async () => {

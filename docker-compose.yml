@@ -21,6 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: dev
     container_name: trafficmeter-app
     depends_on:
       db:

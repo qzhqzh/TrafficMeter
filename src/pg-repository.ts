@@ -22,7 +22,7 @@ export class PgTrafficRepository implements TrafficRepository {
 
   async hasSite(siteId: string): Promise<boolean> {
     const result = await this.pool.query(`SELECT 1 FROM sites WHERE site_id = $1`, [siteId]);
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   async listSites(): Promise<AdminSiteSummary[]> {
@@ -69,13 +69,13 @@ export class PgTrafficRepository implements TrafficRepository {
       `UPDATE sites SET history_base = $2 WHERE site_id = $1`,
       [siteId, historyBase]
     );
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   async deleteSite(siteId: string): Promise<boolean> {
     const deletedVisits = await this.pool.query(`DELETE FROM visits WHERE site_id = $1`, [siteId]);
     const deletedSite = await this.pool.query(`DELETE FROM sites WHERE site_id = $1`, [siteId]);
-    return deletedSite.rowCount > 0 || deletedVisits.rowCount > 0;
+    return (deletedSite.rowCount ?? 0) > 0 || (deletedVisits.rowCount ?? 0) > 0;
   }
 
   async countVisits(siteId: string): Promise<number> {

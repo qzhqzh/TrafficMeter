@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficMeter Admin Login</title>
+  <style>
+    :root {
+      --bg-1: #f7f7f2;
+      --bg-2: #e8efe6;
+      --card: #ffffff;
+      --text: #17221f;
+      --muted: #4e5f59;
+      --border: #cedad4;
+      --accent: #0f766e;
+      --accent-strong: #0b5f58;
+      --danger: #b42318;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 20% 10%, var(--bg-2) 0%, var(--bg-1) 48%, #f1f4ef 100%);
+      font-family: "Noto Sans", "Segoe UI", Arial, sans-serif;
+      color: var(--text);
+      padding: 20px;
+    }
+
+    .panel {
+      width: min(100%, 420px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 18px 40px rgba(18, 49, 39, 0.1);
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0.01em;
+    }
+
+    .hint {
+      margin: 10px 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+    }
+
+    button {
+      width: 100%;
+      margin-top: 18px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      padding: 11px 14px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--accent-strong);
+    }
+
+    .error {
+      display: none;
+      margin-bottom: 12px;
+      border: 1px solid #f5c6c2;
+      border-radius: 8px;
+      background: #fff3f2;
+      color: var(--danger);
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <h1>Admin Sign In</h1>
+    <p class="hint">Use your ADMIN_USERNAME and ADMIN_PASSWORD.</p>
+
+    <div id="error" class="error">Invalid username or password.</div>
+
+    <form method="post" action="/admin/login" autocomplete="off">
+      <input type="hidden" name="next" id="nextInput" value="/admin" />
+
+      <label for="username">Username</label>
+      <input id="username" name="username" required />
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required />
+
+      <button type="submit">Sign In</button>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      var query = new URLSearchParams(window.location.search || "");
+      var next = query.get("next") || "/admin";
+      if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/admin/login")) {
+        next = "/admin";
+      }
+
+      var nextInput = document.getElementById("nextInput");
+      if (nextInput) {
+        nextInput.value = next;
+      }
+
+      if (query.get("error") === "1") {
+        var errorNode = document.getElementById("error");
+        if (errorNode) {
+          errorNode.style.display = "block";
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
