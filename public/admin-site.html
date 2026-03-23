@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficMeter 站点详情</title>
+  <style>
+    :root {
+      --bg-a: #f8fcff;
+      --bg-b: #eaf6ff;
+      --panel: rgba(255, 255, 255, 0.93);
+      --text: #1a2333;
+      --muted: #5f6d84;
+      --line: #d6e2f0;
+      --accent: #0b77df;
+      --radius: 14px;
+      --shadow: 0 18px 38px rgba(16, 41, 73, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      background:
+        radial-gradient(780px 420px at 4% -8%, #d7ecff 0%, transparent 70%),
+        radial-gradient(760px 420px at 100% 110%, #def8ee 0%, transparent 70%),
+        linear-gradient(155deg, var(--bg-a) 0%, var(--bg-b) 100%);
+    }
+
+    .shell {
+      width: min(1260px, calc(100vw - 24px));
+      margin: 12px auto;
+      border: 1px solid #d4e2f0;
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #fbfdff 0%, #f2f8ff 100%);
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .title-wrap p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid #c7d8ea;
+      background: #fff;
+      color: #1f2f47;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all .14s ease;
+    }
+
+    .btn:hover {
+      border-color: #a8c4e1;
+      background: #f4f9ff;
+      transform: translateY(-1px);
+    }
+
+    .btn.accent {
+      border-color: #8fc0f2;
+      background: #e8f3ff;
+      color: #0d4f95;
+      font-weight: 600;
+    }
+
+    .msg {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 36px;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #fdfefe 0%, #f7fbff 100%);
+    }
+
+    .card {
+      border: 1px solid #d8e5f3;
+      border-radius: 10px;
+      padding: 8px 10px;
+      background: #fff;
+      min-width: 0;
+    }
+
+    .card .k {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .card .v {
+      display: block;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-edit {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .history-input {
+      width: 100%;
+      min-width: 88px;
+      border: 1px solid #c7d8ea;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      color: #2c3b54;
+      background: #fff;
+    }
+
+    .history-save {
+      white-space: nowrap;
+      padding: 6px 8px;
+      font-size: 12px;
+      border-radius: 8px;
+      border: 1px solid #8fc0f2;
+      background: #e8f3ff;
+      color: #0d4f95;
+      cursor: pointer;
+    }
+
+    .history-save:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: calc(100vh - 260px);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 1340px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #f5f9ff;
+      color: #3f4f68;
+      z-index: 2;
+      font-size: 11px;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+      color: #44536b;
+      white-space: nowrap;
+    }
+
+    .url {
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ua {
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #4e5d75;
+    }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 8px 12px;
+      border-top: 1px solid var(--line);
+      background: #f8fbff;
+      font-size: 12px;
+    }
+
+    .pager-info {
+      color: var(--muted);
+      margin-right: auto;
+    }
+
+    @media (max-width: 980px) {
+      .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="head">
+      <div class="title-wrap">
+        <h1 id="title">TrafficMeter 站点详情</h1>
+        <p id="subtitle">加载中...</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/admin">返回管理台</a>
+        <a id="openWidget" class="btn" href="#" target="_blank" rel="noopener noreferrer">打开组件</a>
+        <button id="reload" class="btn accent">刷新明细</button>
+      </div>
+    </header>
+
+    <div id="message" class="msg">正在加载明细...</div>
+
+    <section class="summary">
+      <div class="card"><span class="k">站点名称</span><span id="s-name" class="v">-</span></div>
+      <div class="card"><span class="k">Site ID</span><span id="s-id" class="v mono">-</span></div>
+      <div class="card"><span class="k">PV</span><span id="s-pv" class="v mono">0</span></div>
+      <div class="card"><span class="k">UV</span><span id="s-uv" class="v mono">0</span></div>
+      <div class="card">
+        <span class="k">历史访问量常数</span>
+        <div class="history-edit">
+          <input id="s-history-base" class="history-input" type="number" min="0" step="1" value="0" />
+          <button id="saveHistoryBase" class="history-save">保存</button>
+        </div>
+      </div>
+      <div class="card"><span class="k">最近访问</span><span id="s-last" class="v">-</span></div>
+      <div class="card"><span class="k">创建时间</span><span id="s-created" class="v">-</span></div>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>服务端时间</th>
+            <th>客户端时间</th>
+            <th>IP</th>
+            <th>地理位置</th>
+            <th>经纬度</th>
+            <th>Geo 来源</th>
+            <th>IP 诊断</th>
+            <th>URL</th>
+            <th>Referrer</th>
+            <th>Title</th>
+            <th>Language</th>
+            <th>Screen</th>
+            <th>Timezone</th>
+            <th>User-Agent</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <footer class="pager">
+      <span id="pagerInfo" class="pager-info">-</span>
+      <button id="prev" class="btn">上一页</button>
+      <button id="next" class="btn">下一页</button>
+    </footer>
+  </main>
+
+  <script>
+    var SITE_ID = (function() {
+      var parts = window.location.pathname.split('/');
+      return parts[parts.length - 1] || '';
+    })();
+    var page = 1;
+    var totalPages = 1;
+    var pageSize = 20;
+
+    function formatTs(value) {
+      if (!value) return '-';
+      var date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function setMessage(text) {
+      document.getElementById('message').textContent = text;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function updateSummary(payload) {
+      document.getElementById('title').textContent = '站点详情 · ' + payload.site.name;
+      document.getElementById('subtitle').textContent = '按时间倒序展示详细访问记录，可用于核查 IP 与地理解析结果。';
+      document.getElementById('s-name').textContent = payload.site.name;
+      document.getElementById('s-id').textContent = payload.site.siteId;
+      document.getElementById('s-pv').textContent = String(payload.overview.pv ?? 0);
+      document.getElementById('s-uv').textContent = String(payload.overview.uv ?? 0);
+      document.getElementById('s-history-base').value = String(payload.site.historyBase ?? 0);
+      document.getElementById('s-last').textContent = formatTs(payload.site.lastVisitAt);
+      document.getElementById('s-created').textContent = formatTs(payload.site.createdAt);
+      document.getElementById('openWidget').href = '/widget/' + encodeURIComponent(payload.site.siteId) + '?theme=globe&variant=compact';
+    }
+
+    function renderRows(records) {
+      var tbody = document.getElementById('rows');
+      tbody.innerHTML = '';
+
+      if (!Array.isArray(records) || records.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="14" style="color:#5f6d84;text-align:center;padding:20px 10px;">暂无访问记录</td></tr>';
+        return;
+      }
+
+      records.forEach(function(item) {
+        var geo = [item.geoCountry, item.geoRegion, item.geoCity].filter(Boolean).join(' / ') || '-';
+        var latLng = (typeof item.geoLat === 'number' && typeof item.geoLng === 'number')
+          ? (item.geoLat.toFixed(5) + ', ' + item.geoLng.toFixed(5))
+          : '-';
+        var ipDiag = (item.ipDiagSource || '-') + ' | ' + (item.ipDiagChain || '-');
+        var row = document.createElement('tr');
+        row.innerHTML =
+          '<td class="mono">' + escapeHtml(formatTs(item.serverTs)) + '</td>' +
+          '<td class="mono">' + escapeHtml(formatTs(item.clientTs)) + '</td>' +
+          '<td class="mono">' + escapeHtml(item.ip || '-') + '</td>' +
+          '<td>' + escapeHtml(geo) + '</td>' +
+          '<td class="mono">' + escapeHtml(latLng) + '</td>' +
+          '<td>' + escapeHtml(item.geoSource || '-') + '</td>' +
+          '<td class="ua" title="' + escapeHtml(ipDiag) + '">' + escapeHtml(ipDiag) + '</td>' +
+          '<td class="url" title="' + escapeHtml(item.url || '-') + '">' + escapeHtml(item.url || '-') + '</td>' +
+          '<td class="url" title="' + escapeHtml(item.referrer || '-') + '">' + escapeHtml(item.referrer || '-') + '</td>' +
+          '<td class="url" title="' + escapeHtml(item.title || '-') + '">' + escapeHtml(item.title || '-') + '</td>' +
+          '<td>' + escapeHtml(item.language || '-') + '</td>' +
+          '<td class="mono">' + escapeHtml(item.screen || '-') + '</td>' +
+          '<td>' + escapeHtml(item.timezone || '-') + '</td>' +
+          '<td class="ua" title="' + escapeHtml(item.userAgent || '-') + '">' + escapeHtml(item.userAgent || '-') + '</td>';
+        tbody.appendChild(row);
+      });
+    }
+
+    function updatePager(pagination) {
+      page = pagination.page;
+      totalPages = pagination.totalPages;
+      document.getElementById('pagerInfo').textContent =
+        '第 ' + page + ' / ' + totalPages + ' 页 · 共 ' + pagination.total + ' 条';
+      document.getElementById('prev').disabled = page <= 1;
+      document.getElementById('next').disabled = page >= totalPages;
+    }
+
+    async function loadDetail() {
+      if (!/^tm_[a-f0-9]{16}$/.test(SITE_ID)) {
+        setMessage('无效 Site ID');
+        return;
+      }
+
+      try {
+        setMessage('正在加载访问明细...');
+        var res = await fetch('/api/admin/sites/' + encodeURIComponent(SITE_ID) + '/detail?page=' + page + '&pageSize=' + pageSize);
+        var payload = await res.json();
+        if (!res.ok) throw new Error(payload.error || '加载失败');
+
+        updateSummary(payload);
+        renderRows(payload.records || []);
+        updatePager(payload.pagination);
+        setMessage('明细加载完成');
+      } catch (err) {
+        setMessage((err && err.message) ? err.message : '加载失败');
+      }
+    }
+
+    async function saveHistoryBase() {
+      var input = document.getElementById('s-history-base');
+      var button = document.getElementById('saveHistoryBase');
+      var value = Number(input.value);
+
+      if (!Number.isInteger(value) || value < 0) {
+        setMessage('历史访问量常数必须是大于等于 0 的整数');
+        return;
+      }
+
+      try {
+        button.disabled = true;
+        setMessage('正在保存历史访问量常数...');
+        var res = await fetch('/api/admin/sites/' + encodeURIComponent(SITE_ID) + '/history-base', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ historyBase: value })
+        });
+        var payload = await res.json();
+        if (!res.ok) throw new Error(payload.error || '保存失败');
+
+        setMessage('历史访问量常数已更新，正在刷新统计...');
+        await loadDetail();
+      } catch (err) {
+        setMessage((err && err.message) ? err.message : '保存失败');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById('reload').addEventListener('click', loadDetail);
+    document.getElementById('saveHistoryBase').addEventListener('click', saveHistoryBase);
+    document.getElementById('prev').addEventListener('click', function() {
+      if (page <= 1) return;
+      page -= 1;
+      loadDetail();
+    });
+    document.getElementById('next').addEventListener('click', function() {
+      if (page >= totalPages) return;
+      page += 1;
+      loadDetail();
+    });
+
+    loadDetail();
+  </script>
+</body>
+</html>

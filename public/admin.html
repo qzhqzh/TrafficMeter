@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficMeter 管理台</title>
+  <style>
+    :root {
+      --bg-a: #f7fbff;
+      --bg-b: #e9f6ff;
+      --panel: rgba(255, 255, 255, 0.92);
+      --text: #1a2333;
+      --muted: #5f6d84;
+      --line: #d6e2f0;
+      --ok: #089981;
+      --danger: #d92d20;
+      --accent: #0b77df;
+      --radius: 14px;
+      --shadow: 0 18px 38px rgba(16, 41, 73, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 480px at 8% -12%, #d9ecff 0%, transparent 68%),
+        radial-gradient(820px 420px at 100% 112%, #e4fbf6 0%, transparent 68%),
+        linear-gradient(160deg, var(--bg-a) 0%, var(--bg-b) 100%);
+    }
+
+    .shell {
+      width: min(1120px, calc(100vw - 28px));
+      margin: 18px auto;
+      border: 1px solid #d4e2f0;
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+    }
+
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #fbfdff 0%, #f2f8ff 100%);
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0.02em;
+    }
+
+    .title-wrap p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button,
+    .link-btn {
+      border: 1px solid #c7d8ea;
+      background: #ffffff;
+      color: #1f2f47;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all .14s ease;
+    }
+
+    button:hover,
+    .link-btn:hover {
+      border-color: #a8c4e1;
+      background: #f4f9ff;
+      transform: translateY(-1px);
+    }
+
+    .link-btn.accent {
+      border-color: #8fc0f2;
+      background: #e8f3ff;
+      color: #0d4f95;
+      font-weight: 600;
+    }
+
+    .msg {
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 36px;
+    }
+
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--danger); }
+
+    .embed-panel {
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #fdfefe 0%, #f7fbff 100%);
+      padding: 12px 16px;
+    }
+
+    .embed-panel.hidden {
+      display: none;
+    }
+
+    .embed-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .embed-title {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .embed-meta {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .embed-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .snippet-card {
+      border: 1px solid #d6e4f2;
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 9px;
+    }
+
+    .snippet-title {
+      margin: 0 0 6px;
+      color: #44536b;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .snippet-text {
+      width: 100%;
+      min-height: 86px;
+      border: 1px solid #d6e4f2;
+      border-radius: 8px;
+      background: #fbfdff;
+      color: #2e3b53;
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 8px;
+      resize: vertical;
+      font-family: "JetBrains Mono", "Consolas", monospace;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: calc(100vh - 190px);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 880px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #f5f9ff;
+      color: #3f4f68;
+      font-size: 12px;
+      z-index: 2;
+    }
+
+    td.site-name {
+      max-width: 220px;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+
+    .site-id {
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-size: 12px;
+      color: #55657c;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-family: "JetBrains Mono", "Consolas", monospace;
+    }
+
+    .mini-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .danger {
+      border-color: #efb0ae;
+      color: #a12d25;
+      background: #fff2f2;
+    }
+
+    .danger:hover {
+      border-color: #e38f8d;
+      background: #ffe9e9;
+    }
+
+    .empty {
+      padding: 28px 14px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 13px;
+    }
+
+    @media (max-width: 760px) {
+      .head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .table-wrap {
+        max-height: calc(100vh - 240px);
+      }
+
+      .embed-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="head">
+      <div class="title-wrap">
+        <h1>TrafficMeter 管理台</h1>
+        <p>查看站点、统计汇总与快速删除。可通过环境变量 ADMIN_USERNAME / ADMIN_PASSWORD 启用访问鉴权。</p>
+      </div>
+      <div class="actions">
+        <a class="link-btn accent" href="/demo/onboarding.html" target="_blank" rel="noopener noreferrer">新建站点</a>
+        <button id="reload">刷新</button>
+      </div>
+    </header>
+
+    <div id="message" class="msg">正在加载站点...</div>
+
+    <section id="embedPanel" class="embed-panel hidden">
+      <div class="embed-head">
+        <div>
+          <h2 id="embedTitle" class="embed-title">复制并粘贴到用户网站</h2>
+          <p id="embedMeta" class="embed-meta">-</p>
+        </div>
+        <button id="embedClose">关闭</button>
+      </div>
+
+      <div class="embed-grid">
+        <div class="snippet-card">
+          <p class="snippet-title">Map 主题脚本</p>
+          <textarea id="mapSnippet" class="snippet-text" readonly></textarea>
+          <button class="link-btn" data-copy-target="mapSnippet">复制 Map 代码</button>
+        </div>
+        <div class="snippet-card">
+          <p class="snippet-title">Globe 主题脚本</p>
+          <textarea id="globeSnippet" class="snippet-text" readonly></textarea>
+          <button class="link-btn" data-copy-target="globeSnippet">复制 Globe 代码</button>
+        </div>
+        <div class="snippet-card">
+          <p class="snippet-title">精简组件脚本</p>
+          <textarea id="compactSnippet" class="snippet-text" readonly></textarea>
+          <button class="link-btn" data-copy-target="compactSnippet">复制精简脚本</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>站点名称</th>
+            <th>Site ID</th>
+            <th>PV</th>
+            <th>UV</th>
+            <th>历史常数</th>
+            <th>最近访问</th>
+            <th>创建时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" class="empty" hidden>暂无站点，请先创建一个站点。</div>
+    </section>
+  </main>
+
+  <script>
+    function formatTs(value) {
+      if (!value) return '-';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function setMessage(text, state) {
+      const el = document.getElementById('message');
+      el.className = 'msg';
+      if (state === 'ok') el.classList.add('ok');
+      if (state === 'err') el.classList.add('err');
+      el.textContent = text;
+    }
+
+    function snippetForScript(origin, siteId, theme, variant) {
+      const scriptOpen = '<script defer src="' + origin + '/sdk.js?id=' + siteId + '&theme=' + theme + '&variant=' + variant + '">';
+      const scriptClose = '</' + 'script>';
+      return '<div id="trafficmeter-slot">\n  ' + scriptOpen + scriptClose + '\n</div>';
+    }
+
+    function showEmbedPanel(siteId, siteName) {
+      const panel = document.getElementById('embedPanel');
+      const origin = window.location.origin;
+      document.getElementById('embedTitle').textContent = '复制并粘贴到用户网站';
+      document.getElementById('embedMeta').textContent = '站点：' + (siteName || '-') + ' | Site ID: ' + siteId;
+
+      document.getElementById('mapSnippet').value = snippetForScript(origin, siteId, 'map', 'full');
+      document.getElementById('globeSnippet').value = snippetForScript(origin, siteId, 'globe', 'full');
+      document.getElementById('compactSnippet').value = snippetForScript(origin, siteId, 'globe', 'compact');
+
+      panel.classList.remove('hidden');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function copyFromTarget(targetId) {
+      const el = document.getElementById(targetId);
+      if (!el || !el.value) {
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(el.value);
+        setMessage('复制成功', 'ok');
+      } catch {
+        setMessage('复制失败，请手动复制', 'err');
+      }
+    }
+
+    async function removeSite(siteId) {
+      const confirmed = window.confirm('确定删除站点 ' + siteId + ' 及其所有访问记录吗？此操作不可恢复。');
+      if (!confirmed) return;
+
+      try {
+        setMessage('正在删除 ' + siteId + ' ...');
+        const response = await fetch('/api/admin/sites/' + encodeURIComponent(siteId), { method: 'DELETE' });
+        const payload = await response.json().catch(function() { return {}; });
+        if (!response.ok) throw new Error(payload.error || '删除失败');
+        setMessage('已删除站点 ' + siteId, 'ok');
+        await loadSites();
+      } catch (error) {
+        setMessage(error.message || '删除失败', 'err');
+      }
+    }
+
+    function renderRows(sites) {
+      const tbody = document.getElementById('rows');
+      const empty = document.getElementById('empty');
+      tbody.innerHTML = '';
+
+      if (!Array.isArray(sites) || sites.length === 0) {
+        empty.hidden = false;
+        return;
+      }
+
+      empty.hidden = true;
+      sites.forEach(function(site) {
+        const row = document.createElement('tr');
+        row.innerHTML =
+          '<td class="site-name" title="' + String(site.name || '') + '">' + String(site.name || '-') + '</td>' +
+          '<td class="site-id">' + String(site.siteId || '-') + '</td>' +
+          '<td class="num">' + String(site.pv ?? 0) + '</td>' +
+          '<td class="num">' + String(site.uv ?? 0) + '</td>' +
+          '<td class="num">' + String(site.historyBase ?? 0) + '</td>' +
+          '<td>' + formatTs(site.lastVisitAt) + '</td>' +
+          '<td>' + formatTs(site.createdAt) + '</td>' +
+          '<td><div class="mini-actions">' +
+            '<a class="link-btn accent" href="/admin/site/' + encodeURIComponent(site.siteId) + '" target="_blank" rel="noopener noreferrer">详情</a>' +
+            '<button class="link-btn" data-open-code="' + String(site.siteId || '') + '" data-site-name="' + String(site.name || '') + '">代码</button>' +
+            '<a class="link-btn" href="/widget/' + encodeURIComponent(site.siteId) + '?theme=globe&variant=compact" target="_blank" rel="noopener noreferrer">组件</a>' +
+            '<button class="danger" data-delete="' + String(site.siteId || '') + '">删除</button>' +
+          '</div></td>';
+
+        tbody.appendChild(row);
+      });
+
+      tbody.querySelectorAll('button[data-delete]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          const siteId = btn.getAttribute('data-delete') || '';
+          if (siteId) removeSite(siteId);
+        });
+      });
+
+      tbody.querySelectorAll('button[data-open-code]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          const siteId = btn.getAttribute('data-open-code') || '';
+          const siteName = btn.getAttribute('data-site-name') || '';
+          if (siteId) {
+            showEmbedPanel(siteId, siteName);
+          }
+        });
+      });
+    }
+
+    async function loadSites() {
+      try {
+        setMessage('正在加载站点...');
+        const response = await fetch('/api/admin/sites');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || '加载失败');
+        const sites = Array.isArray(payload.sites) ? payload.sites : [];
+        renderRows(sites);
+        setMessage('共 ' + sites.length + ' 个站点');
+      } catch (error) {
+        renderRows([]);
+        setMessage(error.message || '加载失败', 'err');
+      }
+    }
+
+    document.getElementById('reload').addEventListener('click', loadSites);
+    document.getElementById('embedClose').addEventListener('click', function() {
+      document.getElementById('embedPanel').classList.add('hidden');
+    });
+    document.querySelectorAll('[data-copy-target]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const targetId = btn.getAttribute('data-copy-target');
+        copyFromTarget(targetId);
+      });
+    });
+    loadSites();
+  </script>
+</body>
+</html>

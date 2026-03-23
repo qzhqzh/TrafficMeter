@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficMeter 用户接入页</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --text: #0f172a;
+      --muted: #5b6473;
+      --primary: #0ea5a4;
+      --primary-strong: #0f766e;
+      --border: #dbe3ef;
+      --radius: 12px;
+      --danger: #dc2626;
+      --ok: #166534;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 12% -10%, #d8f8f4 0%, #eef5fc 35%, var(--bg) 100%);
+      color: var(--text);
+    }
+
+    .page {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    .hero,
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+    }
+
+    .hero {
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 26px;
+    }
+
+    .hero p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .panel {
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 180px auto;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    input,
+    select,
+    button,
+    textarea {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    input,
+    select,
+    textarea {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    input,
+    select {
+      height: 40px;
+      padding: 0 12px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      height: 40px;
+      padding: 0 16px;
+      color: #fff;
+      background: var(--primary);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--primary-strong);
+    }
+
+    button.ghost {
+      background: #e7f7f6;
+      color: #0f766e;
+    }
+
+    button.ghost:hover {
+      background: #d2efed;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .field-title {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 116px;
+      padding: 10px;
+      resize: vertical;
+      line-height: 1.45;
+      white-space: pre;
+    }
+
+    .info {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 6px;
+      word-break: break-all;
+    }
+
+    .error {
+      margin-top: 10px;
+      color: var(--danger);
+      font-size: 13px;
+    }
+
+    .ok {
+      margin-top: 10px;
+      color: var(--ok);
+      font-size: 13px;
+    }
+
+    .hidden { display: none; }
+
+    @media (max-width: 760px) {
+      .row,
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1>TrafficMeter 用户接入页</h1>
+      <p>输入网站名称，自动申请 Site ID，并生成可直接复制的接入代码（2D Map / 3D Globe）。</p>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0; font-size:18px;">1. 创建站点并生成接入代码</h2>
+      <div class="row">
+        <input id="siteName" placeholder="例如：my-blog.com" />
+        <select id="defaultTheme">
+          <option value="map">默认主题：2D Map</option>
+          <option value="globe">默认主题：3D Globe</option>
+        </select>
+        <button id="createBtn">创建并生成</button>
+      </div>
+      <div id="statusOk" class="ok hidden"></div>
+      <div id="statusErr" class="error hidden"></div>
+      <div id="siteInfo" class="info hidden"></div>
+    </section>
+
+    <section id="resultPanel" class="panel hidden">
+      <h2 style="margin:0 0 10px; font-size:18px;">2. 复制并粘贴到用户网站</h2>
+      <div class="grid">
+        <div>
+          <div class="field-title">Map 主题脚本</div>
+          <textarea id="mapSnippet" readonly></textarea>
+          <button class="ghost" data-copy-target="mapSnippet">复制 Map 代码</button>
+        </div>
+        <div>
+          <div class="field-title">Globe 主题脚本</div>
+          <textarea id="globeSnippet" readonly></textarea>
+          <button class="ghost" data-copy-target="globeSnippet">复制 Globe 代码</button>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:12px;">
+        <div>
+          <div class="field-title">Map 主题 iframe</div>
+          <textarea id="mapIframe" readonly></textarea>
+          <button class="ghost" data-copy-target="mapIframe">复制 Map iframe</button>
+        </div>
+        <div>
+          <div class="field-title">Globe 主题 iframe</div>
+          <textarea id="globeIframe" readonly></textarea>
+          <button class="ghost" data-copy-target="globeIframe">复制 Globe iframe</button>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:12px;">
+        <div>
+          <div class="field-title">精简组件脚本（Globe + PV/UV）</div>
+          <textarea id="compactSnippet" readonly></textarea>
+          <button class="ghost" data-copy-target="compactSnippet">复制精简脚本代码</button>
+        </div>
+        <div>
+          <div class="field-title">精简组件 iframe（Globe + PV/UV）</div>
+          <textarea id="compactIframe" readonly></textarea>
+          <button class="ghost" data-copy-target="compactIframe">复制精简 iframe</button>
+        </div>
+      </div>
+
+      <div class="info" id="previewLinks"></div>
+    </section>
+  </main>
+
+  <script>
+    const createBtn = document.getElementById('createBtn');
+    const siteNameInput = document.getElementById('siteName');
+    const defaultThemeInput = document.getElementById('defaultTheme');
+    const statusOk = document.getElementById('statusOk');
+    const statusErr = document.getElementById('statusErr');
+    const siteInfo = document.getElementById('siteInfo');
+    const resultPanel = document.getElementById('resultPanel');
+
+    const mapSnippet = document.getElementById('mapSnippet');
+    const globeSnippet = document.getElementById('globeSnippet');
+    const mapIframe = document.getElementById('mapIframe');
+    const globeIframe = document.getElementById('globeIframe');
+    const compactSnippet = document.getElementById('compactSnippet');
+    const compactIframe = document.getElementById('compactIframe');
+    const previewLinks = document.getElementById('previewLinks');
+
+    function resetStatus() {
+      statusOk.classList.add('hidden');
+      statusErr.classList.add('hidden');
+      siteInfo.classList.add('hidden');
+      statusOk.textContent = '';
+      statusErr.textContent = '';
+      siteInfo.textContent = '';
+    }
+
+    function snippetForScript(origin, siteId, theme, variant) {
+      const scriptOpen = `<script defer src="${origin}/sdk.js?id=${siteId}&theme=${theme}&variant=${variant}">`;
+      const scriptClose = '</' + 'script>';
+      return `<div id="trafficmeter-slot">\n  ${scriptOpen}${scriptClose}\n</div>`;
+    }
+
+    function snippetForIframe(origin, siteId, theme, variant) {
+      const height = variant === 'compact' ? '200' : '420';
+      return `<iframe src="${origin}/widget/${siteId}?theme=${theme}&variant=${variant}" style="width:100%;height:${height}px;border:0" loading="lazy"></iframe>`;
+    }
+
+    async function createSiteAndGenerate() {
+      resetStatus();
+      const name = siteNameInput.value.trim();
+      if (!name) {
+        statusErr.textContent = '请输入网站名称';
+        statusErr.classList.remove('hidden');
+        return;
+      }
+
+      createBtn.disabled = true;
+      createBtn.textContent = '生成中...';
+
+      try {
+        const response = await fetch('/api/sites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+
+        if (!response.ok) {
+          throw new Error('创建失败，请检查服务状态');
+        }
+
+        const data = await response.json();
+        const origin = window.location.origin;
+        const defaultTheme = defaultThemeInput.value === 'globe' ? 'globe' : 'map';
+
+        mapSnippet.value = snippetForScript(origin, data.siteId, 'map', 'full');
+        globeSnippet.value = snippetForScript(origin, data.siteId, 'globe', 'full');
+        mapIframe.value = snippetForIframe(origin, data.siteId, 'map', 'full');
+        globeIframe.value = snippetForIframe(origin, data.siteId, 'globe', 'full');
+        compactSnippet.value = snippetForScript(origin, data.siteId, 'globe', 'compact');
+        compactIframe.value = snippetForIframe(origin, data.siteId, 'globe', 'compact');
+
+        siteInfo.textContent = `Site ID: ${data.siteId} | 默认主题: ${defaultTheme}`;
+        siteInfo.classList.remove('hidden');
+
+        previewLinks.innerHTML = `
+          预览链接：
+          <a href="/demo/target-demo.html?id=${encodeURIComponent(data.siteId)}&theme=map" target="_blank" rel="noreferrer">Map</a>
+          |
+          <a href="/demo/target-demo.html?id=${encodeURIComponent(data.siteId)}&theme=globe" target="_blank" rel="noreferrer">Globe</a>
+          |
+          <a href="/widget/${encodeURIComponent(data.siteId)}?theme=globe&variant=compact" target="_blank" rel="noreferrer">Compact</a>
+        `;
+
+        statusOk.textContent = '创建成功，接入代码已生成';
+        statusOk.classList.remove('hidden');
+        resultPanel.classList.remove('hidden');
+      } catch (error) {
+        statusErr.textContent = error && error.message ? error.message : '创建失败';
+        statusErr.classList.remove('hidden');
+      } finally {
+        createBtn.disabled = false;
+        createBtn.textContent = '创建并生成';
+      }
+    }
+
+    async function copyFromTarget(targetId) {
+      const el = document.getElementById(targetId);
+      if (!el || !el.value) {
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(el.value);
+        statusOk.textContent = '复制成功';
+        statusOk.classList.remove('hidden');
+        statusErr.classList.add('hidden');
+      } catch {
+        statusErr.textContent = '复制失败，请手动复制';
+        statusErr.classList.remove('hidden');
+      }
+    }
+
+    createBtn.addEventListener('click', createSiteAndGenerate);
+
+    document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+      btn.addEventListener('click', function() {
+        const targetId = this.getAttribute('data-copy-target');
+        copyFromTarget(targetId);
+      });
+    });
+  </script>
+</body>
+</html>

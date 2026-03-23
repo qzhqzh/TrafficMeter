@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficMeter 目标站点演示</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(140deg, #e9f9f7, #f4f7fb 55%, #e7f0fb);
+      color: #0f172a;
+    }
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+    .hero {
+      background: #ffffff;
+      border: 1px solid #dbe3ef;
+      border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+    .hero p {
+      margin: 0;
+      color: #5b6473;
+    }
+    .ctl {
+      display: grid;
+      grid-template-columns: 1fr 160px auto;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    input,
+    select {
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #dbe3ef;
+      padding: 0 12px;
+      font-size: 14px;
+      background: #fff;
+    }
+    button {
+      height: 40px;
+      border: 0;
+      border-radius: 10px;
+      background: #0ea5a4;
+      color: #fff;
+      font-weight: 600;
+      padding: 0 16px;
+      cursor: pointer;
+    }
+    .content {
+      background: #ffffff;
+      border: 1px solid #dbe3ef;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .slot {
+      margin-top: 14px;
+      min-height: 430px;
+    }
+    .tip {
+      font-size: 13px;
+      color: #5b6473;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1>目标站点效果预览</h1>
+      <p>这个页面模拟第三方网站。加载 SDK 后，会自动上报访问并在下方渲染组件。你可以切换 2D map 和 3D globe 两种主题。</p>
+      <div class="ctl">
+        <input id="siteId" placeholder="输入 Site ID，例如 tm_xxx" />
+        <select id="theme">
+          <option value="map">2D Map</option>
+          <option value="globe">3D Globe</option>
+        </select>
+        <button id="load">加载统计组件</button>
+      </div>
+      <div class="tip">也可以用 URL 直接传入：?id=tm_xxx&theme=map 或 ?theme=globe</div>
+    </section>
+
+    <section class="content">
+      <h2 style="margin:0; font-size:18px;">文章详情页（示意）</h2>
+      <p class="tip">这里是目标站点正文区域。统计组件应作为嵌入部件出现。</p>
+      <div id="sdk-slot" class="slot"></div>
+    </section>
+  </main>
+
+  <script>
+    function getQueryValue(key, fallback) {
+      return new URLSearchParams(window.location.search).get(key) || fallback;
+    }
+
+    function injectSdk(id, theme) {
+      const slot = document.getElementById('sdk-slot');
+      slot.innerHTML = '';
+      const old = document.getElementById('trafficmeter-sdk');
+      if (old) {
+        old.remove();
+      }
+
+      const script = document.createElement('script');
+      script.id = 'trafficmeter-sdk';
+      script.defer = true;
+      script.src = window.location.origin + '/sdk.js?id=' + encodeURIComponent(id) + '&theme=' + encodeURIComponent(theme);
+      slot.appendChild(script);
+    }
+
+    const siteIdInput = document.getElementById('siteId');
+    const themeInput = document.getElementById('theme');
+    const btn = document.getElementById('load');
+    const initialId = getQueryValue('id', '');
+    const initialTheme = getQueryValue('theme', 'map');
+    themeInput.value = initialTheme === 'globe' ? 'globe' : 'map';
+    if (initialId) {
+      siteIdInput.value = initialId;
+      injectSdk(initialId, themeInput.value);
+    }
+
+    btn.addEventListener('click', () => {
+      const id = siteIdInput.value.trim();
+      const theme = themeInput.value === 'globe' ? 'globe' : 'map';
+      if (!id) {
+        return;
+      }
+      injectSdk(id, theme);
+      const next = new URL(window.location.href);
+      next.searchParams.set('id', id);
+      next.searchParams.set('theme', theme);
+      history.replaceState({}, '', next.toString());
+    });
+  </script>
+</body>
+</html>
